@@ -89,10 +89,36 @@ mvn test-compile org.pitest:pitest-maven:mutationCoverage > results/pit-start.tx
 **Ангиллын дүгнэлт:**
 - **Equivalent гэж ангилсан мутант байхгүй.** 46 мутант бүрд эх кодоос өөр гаралт өгөх оролт олдсон.
   Тиймээс бүгд "тест дутуу" (сул assertion эсвэл зааг утгын тест байхгүй).
-- **"Replaced return value" (7), "removed conditional" (21), math/switch (3)** нь assertion сул байгааг
-  заадаг. Тест код руу хүрсэн ч гаралтыг нь яг шалгадаггүй.
-- **"Changed conditional boundary" (15)** нь зааг утгын (0, 60, 70, 80, 90, 100, 3.0/3.4/3.8,
+- **"Replaced return value" (9: `""` ×5, `0.0d` ×1, `0` ×3), "removed conditional" (21), math/switch (3)**
+  нь assertion сул байгааг заадаг. Тест код руу хүрсэн ч гаралтыг нь яг шалгадаггүй.
+- **"Changed conditional boundary" (13)** нь зааг утгын (0, 60, 70, 80, 90, 100, 3.0/3.4/3.8,
   12/15) тест байхгүй байгааг заадаг.
 - **Анхааруулга:** 36-р мөрийн `switch` мутант анх харахад "хор хөнөөлгүй" мэт санагдсан. Гэхдээ
   `javap`-аар bytecode-ыг харахад String switch хоёр давхар compile хийгддэг. PIT индексийн
   `tableswitch`-ийн default-ийг өөрчилсөн тул F дүн +4 оноо болж бодит зан төлөв өөрчлөгддөг.
+
+---
+
+## 4. Хэсэг B — Тестүүдээ хүчтэй болгох
+
+### B1 — Assertion-уудыг яг утгын болгосон
+
+Starter-ийн **оролтыг огт өөрчлөөгүй**, зөвхөн oracle-ийг хүчтэй болгосон. Тест нэмээгүй, нийт 6 хэвээр:
+- `assertNotNull(letterGrade(95))` → `assertEquals("A", letterGrade(95))`, бусад 4 үсэг ч мөн адил;
+- `assertTrue(0 ≤ gpa ≤ 4)` → `assertEquals(3.5 / 1.5 / 0.0, gpa(...), 1e-9)`;
+- `assertTrue(0 ≤ s ≤ 100)` → `assertEquals(100 / 70 / 50 / 0 / 0, scholarship(...))`.
+
+`results/pit-B1.txt`: **`>> Generated 63 mutations Killed 45 (71%)`** (Test strength 71%).
+
+Ганц энэ алхмаар **28 мутант** нэмж устсан (17 → 45). Үүнд:
+- "replaced return value" 9-үүд бүгд;
+- 23–26-р мөрийн "removed conditional" 8;
+- math/switch 3;
+- hasViolation 2 болон бусад.
+
+Үлдсэн **18 мутант** бүгд **зааг утгын** төрлийнх:
+- `changed conditional boundary` 12: мөр 20 ×2, 23–26 ×4, 48 ×2, 52 ×2, 53 ×2, 54 ×1;
+- `replaced comparison check with true` 5: мөр 48 ×1, 52 ×2, 53 ×2.
+
+Хоёрдахь бүлэг жишээ нь `gpa >= 3.8`-ыг "үргэлж үнэн" болгоно. Starter-ийн (3.5, 13) оролтод кредит
+< 15 тул ялгаа гарахгүй. **gpa < 3.8 ба кредит ≥ 15** хослол хэрэгтэй.
