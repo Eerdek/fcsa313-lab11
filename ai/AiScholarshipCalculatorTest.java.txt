@@ -1,0 +1,315 @@
+package mn.edu.must.sqat;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * ScholarshipCalculator-ийн JUnit 5 тестүүд.
+ * Спецификацид (oracle) тулгуурлан хил заагийн утга (BVA),
+ * эквивалент ангилал болон бүх салбар (branch) хамрагдахаар зохиосон.
+ */
+@DisplayName("ScholarshipCalculator")
+class ScholarshipCalculatorTest {
+
+    private static final double DELTA = 1e-9;
+
+    private ScholarshipCalculator calc;
+
+    @BeforeEach
+    void setUp() {
+        calc = new ScholarshipCalculator();
+    }
+
+    // ------------------------------------------------------------------
+    // letterGrade
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("letterGrade(score)")
+    class LetterGradeTests {
+
+        @ParameterizedTest(name = "[{index}] оноо {0} -> {1}")
+        @DisplayName("Хил заагийн болон дотоод утгууд зөв үсгэн дүн буцаана")
+        @CsvSource({
+                // A: 90-100
+                "100,   A",
+                "95,    A",
+                "90,    A",
+                // B: 80-89.99
+                "89.99, B",
+                "85,    B",
+                "80,    B",
+                // C: 70-79.99
+                "79.99, C",
+                "75,    C",
+                "70,    C",
+                // D: 60-69.99
+                "69.99, D",
+                "65,    D",
+                "60,    D",
+                // F: 0-59.99
+                "59.99, F",
+                "30,    F",
+                "0.01,  F",
+                "0,     F"
+        })
+        void returnsCorrectLetter(double score, String expected) {
+            assertEquals(expected, calc.letterGrade(score));
+        }
+
+        @ParameterizedTest(name = "[{index}] оноо {0} -> IllegalArgumentException")
+        @DisplayName("0-ээс бага эсвэл 100-аас их оноонд IllegalArgumentException")
+        @ValueSource(doubles = {-0.01, -1, -100, 100.01, 101, 1000})
+        void throwsForOutOfRange(double score) {
+            assertThrows(IllegalArgumentException.class, () -> calc.letterGrade(score));
+        }
+
+        @Test
+        @DisplayName("Яг 0 ба 100 нь хүчинтэй (exception шидэхгүй)")
+        void boundariesAreValid() {
+            assertDoesNotThrow(() -> calc.letterGrade(0));
+            assertDoesNotThrow(() -> calc.letterGrade(100));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // gpa
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("gpa(scores)")
+    class GpaTests {
+
+        @Test
+        @DisplayName("null массивт IllegalArgumentException")
+        void throwsForNull() {
+            assertThrows(IllegalArgumentException.class, () -> calc.gpa(null));
+        }
+
+        @Test
+        @DisplayName("Хоосон массивт IllegalArgumentException")
+        void throwsForEmpty() {
+            assertThrows(IllegalArgumentException.class, () -> calc.gpa(new double[0]));
+        }
+
+        @Test
+        @DisplayName("Ганц A дүн -> 4.0")
+        void singleA() {
+            assertEquals(4.0, calc.gpa(new double[]{95}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Ганц B дүн -> 3.0")
+        void singleB() {
+            assertEquals(3.0, calc.gpa(new double[]{85}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Ганц C дүн -> 2.0")
+        void singleC() {
+            assertEquals(2.0, calc.gpa(new double[]{75}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Ганц D дүн -> 1.0")
+        void singleD() {
+            assertEquals(1.0, calc.gpa(new double[]{65}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Ганц F дүн -> 0.0 (switch-ийн default салбар)")
+        void singleF() {
+            assertEquals(0.0, calc.gpa(new double[]{50}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Бүх үсгэн дүн холилдсон: A,B,C,D,F -> 2.0")
+        void allGradesMixed() {
+            assertEquals(2.0, calc.gpa(new double[]{95, 85, 75, 65, 50}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Бүгд A -> 4.0")
+        void allA() {
+            assertEquals(4.0, calc.gpa(new double[]{90, 100, 99.5}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Бүгд F -> 0.0")
+        void allF() {
+            assertEquals(0.0, calc.gpa(new double[]{0, 10, 59.99}), DELTA);
+        }
+
+        @Test
+        @DisplayName("A ба B -> 3.5")
+        void averageOfAandB() {
+            assertEquals(3.5, calc.gpa(new double[]{90, 80}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Бутархай голч: A,A,B -> 11/3")
+        void fractionalAverage() {
+            assertEquals(11.0 / 3.0, calc.gpa(new double[]{92, 98, 81}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Хил заагийн оноонууд: 100 ба 0 -> 2.0")
+        void extremeBoundaries() {
+            assertEquals(2.0, calc.gpa(new double[]{100, 0}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Хил заагийн оноонууд: 89.99 ба 90 -> 3.5")
+        void boundaryBetweenAandB() {
+            assertEquals(3.5, calc.gpa(new double[]{89.99, 90}), DELTA);
+        }
+
+        @Test
+        @DisplayName("Массив дотор хязгаараас гадуур оноо байвал IllegalArgumentException")
+        void throwsForInvalidScoreInside() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> calc.gpa(new double[]{90, 101}));
+            assertThrows(IllegalArgumentException.class,
+                    () -> calc.gpa(new double[]{-5, 80}));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // scholarship
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("scholarship(gpa, credits, hasViolation)")
+    class ScholarshipTests {
+
+        @ParameterizedTest(name = "[{index}] голч={0}, кредит={1} -> {2}%")
+        @DisplayName("Зөрчилгүй тохиолдолд тэтгэлгийн хувь зөв")
+        @CsvSource({
+                // 100%: голч >= 3.8 ба кредит >= 15
+                "4.0,  15, 100",
+                "3.8,  15, 100",
+                "3.8,  30, 100",
+                // голч 3.8 боловч кредит 14 -> 70%
+                "3.8,  14, 70",
+                // голч 3.79 (3.8-аас бага) -> 70%
+                "3.79, 15, 70",
+                // 70%: голч >= 3.4 ба кредит >= 12
+                "3.4,  12, 70",
+                "3.6,  20, 70",
+                // голч 3.8 боловч кредит 11 -> 50%
+                "3.8,  11, 50",
+                // голч 3.4 боловч кредит 11 -> 50%
+                "3.4,  11, 50",
+                // голч 3.39 -> 50%
+                "3.39, 12, 50",
+                // 50%: голч >= 3.0
+                "3.0,  0,  50",
+                "3.0,  20, 50",
+                "3.2,  5,  50",
+                // 0%: голч < 3.0
+                "2.99, 20, 0",
+                "2.0,  15, 0",
+                "0.0,  0,  0"
+        })
+        void scholarshipWithoutViolation(double gpa, int credits, int expected) {
+            assertEquals(expected, calc.scholarship(gpa, credits, false));
+        }
+
+        @ParameterizedTest(name = "[{index}] голч={0}, кредит={1}, зөрчилтэй -> 0%")
+        @DisplayName("Сахилгын зөрчилтэй бол үргэлж 0")
+        @CsvSource({
+                "4.0, 30",
+                "3.8, 15",
+                "3.4, 12",
+                "3.0, 0",
+                "2.0, 10",
+                "0.0, 0"
+        })
+        void violationAlwaysZero(double gpa, int credits) {
+            assertEquals(0, calc.scholarship(gpa, credits, true));
+        }
+
+        @ParameterizedTest(name = "[{index}] голч={0} -> IllegalArgumentException")
+        @DisplayName("Голч 0-4 хязгаараас гадуур бол IllegalArgumentException")
+        @ValueSource(doubles = {-0.01, -1.0, 4.01, 5.0})
+        void throwsForInvalidGpa(double gpa) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> calc.scholarship(gpa, 15, false));
+        }
+
+        @ParameterizedTest(name = "[{index}] кредит={0} -> IllegalArgumentException")
+        @DisplayName("Сөрөг кредитэд IllegalArgumentException")
+        @ValueSource(ints = {-1, -15, Integer.MIN_VALUE})
+        void throwsForNegativeCredits(int credits) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> calc.scholarship(3.5, credits, false));
+        }
+
+        @Test
+        @DisplayName("Буруу оролт зөрчилтэй байсан ч IllegalArgumentException (шалгалтын дараалал)")
+        void invalidInputCheckedBeforeViolation() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> calc.scholarship(4.5, 15, true));
+            assertThrows(IllegalArgumentException.class,
+                    () -> calc.scholarship(3.5, -1, true));
+        }
+
+        @Test
+        @DisplayName("Хил заагийн хүчинтэй утгууд: голч 0 ба 4, кредит 0")
+        void validBoundariesDoNotThrow() {
+            assertDoesNotThrow(() -> calc.scholarship(0.0, 0, false));
+            assertDoesNotThrow(() -> calc.scholarship(4.0, 0, false));
+            assertEquals(0, calc.scholarship(0.0, 0, false));
+            assertEquals(50, calc.scholarship(4.0, 0, false));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Интеграцийн хувилбар: gpa -> scholarship
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("gpa ба scholarship хамтдаа")
+    class IntegrationTests {
+
+        @Test
+        @DisplayName("Бүгд A, 15 кредит, зөрчилгүй -> 100%")
+        void excellentStudent() {
+            double g = calc.gpa(new double[]{95, 92, 98, 90, 100});
+            assertEquals(100, calc.scholarship(g, 15, false));
+        }
+
+        @Test
+        @DisplayName("A ба B холилдсон (голч 3.5), 12 кредит -> 70%")
+        void goodStudent() {
+            double g = calc.gpa(new double[]{90, 80});
+            assertEquals(70, calc.scholarship(g, 12, false));
+        }
+
+        @Test
+        @DisplayName("Бүгд B (голч 3.0) -> 50%")
+        void averageStudent() {
+            double g = calc.gpa(new double[]{85, 82, 88});
+            assertEquals(50, calc.scholarship(g, 20, false));
+        }
+
+        @Test
+        @DisplayName("Голч 2.0 -> 0%")
+        void lowGpaStudent() {
+            double g = calc.gpa(new double[]{95, 85, 75, 65, 50});
+            assertEquals(0, calc.scholarship(g, 20, false));
+        }
+
+        @Test
+        @DisplayName("Бүгд A боловч зөрчилтэй -> 0%")
+        void excellentButViolation() {
+            double g = calc.gpa(new double[]{100, 100});
+            assertEquals(0, calc.scholarship(g, 30, true));
+        }
+    }
+}
